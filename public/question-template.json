@@ -1,0 +1,15 @@
+[
+  {
+    "title": "Sum of Two Numbers",
+    "difficulty": "Easy",
+    "tags": ["Math"],
+    "companies": ["Your Company Name"],
+    "source": "Where this question came from",
+    "statement": "Read two integers a and b and print their sum.\n\n**Input:** two space separated integers.",
+    "editorial": "Add them.",
+    "tests": [
+      { "input": "2 3\n", "expected": "5", "sample": true },
+      { "input": "-4 10\n", "expected": "6" }
+    ]
+  }
+]

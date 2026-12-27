@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LANGUAGES, type Lang } from "./languages";
+import { ocJudge, ocRun, OC_KEY } from "./onlinecompiler";
 
 export type Run = { status: "ok" | "compile_error" | "runtime_error" | "tle" | "judge_error"; stdout: string; stderr: string; timeMs: number };
 export type Executor = (inputs: string[], stopIf: (r: Run, i: number) => boolean) => Promise<Run[]>;
@@ -113,16 +114,31 @@ function local(lang: Lang, code: string, limitMs: number): Executor {
   };
 }
 
+function onlineCompiler(lang: Lang, code: string, limitMs: number): Executor {
+  return async (inputs, stopIf) => {
+    const out: Run[] = [];
+    for (const [i, stdin] of inputs.entries()) {
+      const d = await ocRun(lang, code, stdin, limitMs);
+      const r = result(d.status, d.stdout, d.stderr, d.timeMs);
+      out.push(r);
+      if (stopIf(r, i)) break;
+    }
+    return out;
+  };
+}
+
 export function executor(lang: Lang, code: string, limitMs: number): Executor {
+  if (OC_KEY) return onlineCompiler(lang, code, limitMs);
   if (process.env.JUDGE0_URL) return judge0(lang, code, limitMs);
   if (process.env.PISTON_URL) return piston(lang, code, limitMs);
   if (process.env.ALLOW_UNSAFE_LOCAL_JUDGE === "true") return local(lang, code, limitMs);
-  throw new Error("No judge configured. Set JUDGE0_URL or PISTON_URL.");
+  throw new Error("No judge configured. Set ONLINECOMPILER_KEY, JUDGE0_URL or PISTON_URL.");
 }
 
 const VERDICT = { ok: "Wrong Answer", compile_error: "Compile Error", runtime_error: "Runtime Error", tle: "Time Limit Exceeded", judge_error: "Judge Error" } as const;
 
 export async function judge(lang: Lang, code: string, tests: { input: string; expected: string }[], limitMs: number) {
+  if (OC_KEY) return ocJudge(lang, code, tests, limitMs);
   const passes = (r: Run, i: number) => r.status === "ok" && normalize(r.stdout) === normalize(tests[i].expected);
   const runs = await executor(lang, code, limitMs)(tests.map((t) => t.input), (r, i) => !passes(r, i));
   const failed = runs.findIndex((r, i) => !passes(r, i));

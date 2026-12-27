@@ -4,6 +4,7 @@ import { problemAccess } from "@/lib/access";
 import { col, nextId, noId } from "@/lib/db";
 import { executor, judge, normalize } from "@/lib/judge";
 import { LANG_IDS, type Lang } from "@/lib/languages";
+import { JudgeBusy } from "@/lib/onlinecompiler";
 import { allow } from "@/lib/ratelimit";
 
 const Body = z.object({
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     console.error("judge failed", e);
+    if (e instanceof JudgeBusy) return fail("The judge is busy. Wait a minute and try again.", 429);
     return fail("The code judge is unavailable right now. Please try again.", 503);
   }
 }
